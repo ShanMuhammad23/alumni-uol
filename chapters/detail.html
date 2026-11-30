@@ -413,6 +413,54 @@
          font-style: italic;
          margin-bottom: 3px;
       }
+      .tp-leadership-member-name {
+         font-size: 14px;
+         color: #555;
+         font-weight: 500;
+      }
+      .tp-leadership-avatar {
+         width: 48px;
+         height: 48px;
+         border-radius: 50%;
+         overflow: hidden;
+         flex-shrink: 0;
+         background: linear-gradient(135deg, rgba(171, 12, 47, 0.15), rgba(171, 12, 47, 0.05));
+         display: flex;
+         align-items: center;
+         justify-content: center;
+         color: var(--tp-theme-primary);
+         font-size: 16px;
+         font-weight: 600;
+      }
+      .tp-leadership-avatar img {
+         width: 100%;
+         height: 100%;
+         object-fit: cover;
+      }
+      .tp-leadership-avatar-initials {
+         width: 100%;
+         height: 100%;
+         display: flex;
+         align-items: center;
+         justify-content: center;
+      }
+      .tp-leadership-email {
+         flex-shrink: 0;
+         width: 34px;
+         height: 34px;
+         border-radius: 8px;
+         display: flex;
+         align-items: center;
+         justify-content: center;
+         color: var(--tp-theme-primary);
+         background: rgba(171, 12, 47, 0.08);
+         font-size: 14px;
+         transition: all 0.3s ease;
+      }
+      .tp-leadership-email:hover {
+         background: var(--tp-theme-primary);
+         color: white;
+      }
       .tp-leadership-apply-btn {
          display: inline-flex;
          align-items: center;
@@ -767,6 +815,7 @@
 
    <script>
       // API client is loaded via script tag above
+      const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
       // Get chapter ID from URL query parameter
       function getChapterIdFromURL() {
@@ -858,10 +907,92 @@
          return degreeTitle;
       }
 
+      // Build the leadership list from the chapter's leadership data.
+      // Falls back to vacant positions with apply CTAs when no leaders are assigned.
+      function renderLeadership(leadership) {
+         const leaders = Array.isArray(leadership)
+            ? leadership.filter(l => l && (l.name || l.position))
+            : [];
+
+         if (!leaders.length) {
+            return `
+               <div class="tp-leadership-item">
+                  <div class="tp-leadership-icon">
+                     <i class="fa-solid fa-user-tie"></i>
+                  </div>
+                  <div class="tp-leadership-info">
+                     <div class="tp-leadership-position">President</div>
+                     <div class="tp-leadership-name">Vacant</div>
+                     <a href="https://portal-alumni.uol.edu.pk/alumni-profile/chapter-leadership?" target="_blank" class="tp-leadership-apply-btn">
+                        <i class="fa-solid fa-arrow-right"></i> Apply
+                     </a>
+                  </div>
+               </div>
+               <hr>
+               <div class="tp-leadership-item">
+                  <div class="tp-leadership-icon">
+                     <i class="fa-solid fa-user-tie"></i>
+                  </div>
+                  <div class="tp-leadership-info">
+                     <div class="tp-leadership-position">Vice President</div>
+                     <div class="tp-leadership-name">Vacant</div>
+                     <a href="https://portal-alumni.uol.edu.pk/alumni-profile/chapter-leadership?" target="_blank" class="tp-leadership-apply-btn">
+                        <i class="fa-solid fa-arrow-right"></i> Apply
+                     </a>
+                  </div>
+               </div>
+               <hr>
+               <div class="tp-leadership-item">
+                  <div class="tp-leadership-icon">
+                     <i class="fa-solid fa-user-gear"></i>
+                  </div>
+                  <div class="tp-leadership-info">
+                     <div class="tp-leadership-position">Coordinator</div>
+                     <div class="tp-leadership-name">Vacant</div>
+                     <a href="https://portal-alumni.uol.edu.pk/alumni-profile/chapter-leadership?" target="_blank" class="tp-leadership-apply-btn">
+                        <i class="fa-solid fa-arrow-right"></i> Apply
+                     </a>
+                  </div>
+               </div>
+            `;
+         }
+
+         return leaders.map((leader, i) => {
+            const name = String(leader.name || '').trim();
+            const position = String(leader.position || '').trim() || 'Chapter Leadership';
+            const email = String(leader.email || '').trim();
+            const pictureUrl = buildRemoteImagePath(leader.picture);
+            const initials = getMemberInitials(name);
+
+            return `
+               ${i > 0 ? '<hr>' : ''}
+               <div class="tp-leadership-item">
+                  <div class="tp-leadership-avatar">
+                     ${pictureUrl ? `<img src="${esc(pictureUrl)}" alt="${esc(name)}" loading="lazy"
+                             onerror="this.style.display='none'; this.parentElement.querySelector('.tp-leadership-avatar-initials').style.display='flex';">` : ''}
+                     <div class="tp-leadership-avatar-initials" style="display:${pictureUrl ? 'none' : 'flex'};">
+                        ${esc(initials)}
+                     </div>
+                  </div>
+                  <div class="tp-leadership-info">
+                     <div class="tp-leadership-position">${esc(position)}</div>
+                     <div class="tp-leadership-member-name">${esc(name)}</div>
+                  </div>
+                  ${email ? `
+                     <a class="tp-leadership-email" href="mailto:${esc(email)}" title="Email ${esc(name)}" aria-label="Email ${esc(name)}">
+                        <i class="fa-solid fa-envelope"></i>
+                     </a>
+                  ` : ''}
+               </div>
+            `;
+         }).join('');
+      }
+
       // Render chapter detail page
       function renderChapterDetail(chapter, membersData, chapterId) {
          const memberCount = membersData.count || 0;
          const members = membersData.members || [];
+         const leadershipHTML = renderLeadership(chapter.leadership);
 
          // Update page title - handle both tblchapters and alumnichapterslocation structures
          const pageTitle = chapter.national_chapter || chapter.international_chapter || chapter.chaptertitle || 'Chapter';
@@ -914,44 +1045,7 @@
                      <div class="tp-association-section tp-leadership-section">
                         <h3>Leadership</h3>
                         <div class="tp-leadership-container">
-                           <div class="tp-leadership-item">
-                              <div class="tp-leadership-icon">
-                                 <i class="fa-solid fa-user-tie"></i>
-                              </div>
-                              <div class="tp-leadership-info">
-                                 <div class="tp-leadership-position">President</div>
-                                 <div class="tp-leadership-name">Vacant</div>
-                                 <a href="https://portal-alumni.uol.edu.pk/alumni-profile/chapter-leadership?" target="_blank" class="tp-leadership-apply-btn">
-                                    <i class="fa-solid fa-arrow-right"></i> Apply
-                                 </a>
-                              </div>
-                           </div>
-                           <hr>
-                           <div class="tp-leadership-item">
-                              <div class="tp-leadership-icon">
-                                 <i class="fa-solid fa-user-tie"></i>
-                              </div>
-                              <div class="tp-leadership-info">
-                                 <div class="tp-leadership-position">Vice President</div>
-                                 <div class="tp-leadership-name">Vacant</div>
-                                 <a href="https://portal-alumni.uol.edu.pk/alumni-profile/chapter-leadership?" target="_blank" class="tp-leadership-apply-btn">
-                                    <i class="fa-solid fa-arrow-right"></i> Apply
-                                 </a>
-                              </div>
-                           </div>
-                           <hr>
-                           <div class="tp-leadership-item">
-                              <div class="tp-leadership-icon">
-                                 <i class="fa-solid fa-user-gear"></i>
-                              </div>
-                              <div class="tp-leadership-info">
-                                 <div class="tp-leadership-position">Coordinator</div>
-                                 <div class="tp-leadership-name">Vacant</div>
-                                 <a href="https://portal-alumni.uol.edu.pk/alumni-profile/chapter-leadership?" target="_blank" class="tp-leadership-apply-btn">
-                                    <i class="fa-solid fa-arrow-right"></i> Apply
-                                 </a>
-                              </div>
-                           </div>
+                           ${leadershipHTML}
                         </div>
                      </div>
                      <div class="tp-association-section">
